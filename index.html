@@ -57,6 +57,16 @@
     .sortable:hover { color: var(--foreground); }
     .drawer-backdrop { background: rgba(0, 0, 0, 0.45); backdrop-filter: blur(2px); }
     .bar-fill { transition: width 260ms ease; }
+    /* Artificial Analysis-style vertical bar chart */
+    .aa-bar-col { width: 42px; min-width: 42px; display: flex; flex-direction: column; align-items: center; }
+    .aa-bar { width: 32px; border-radius: 6px 6px 2px 2px; display: flex; align-items: center; justify-content: center; color: #ffffff; font-weight: 700; font-size: 11px; transition: transform 120ms ease, filter 120ms ease; cursor: pointer; position: relative; }
+    .aa-bar:hover { filter: brightness(1.1); transform: translateY(-2px); }
+    .aa-lab-badge { width: 22px; height: 22px; border-radius: 5px; display: flex; align-items: center; justify-content: center; font-size: 9px; font-weight: 700; color: #ffffff; margin-top: 6px; letter-spacing: -0.02em; flex-shrink: 0; }
+    .aa-x-label-wrap { height: 116px; width: 42px; position: relative; margin-top: 4px; }
+    .aa-x-label { position: absolute; top: 4px; right: 16px; transform: rotate(-48deg); transform-origin: top right; width: 145px; text-align: right; font-size: 11px; line-height: 1.15; color: var(--foreground); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; cursor: pointer; }
+    .aa-x-label:hover { text-decoration: underline; }
+    .aa-cat-pill { transition: background 120ms ease, color 120ms ease, border-color 120ms ease; }
+    .aa-cat-pill[aria-pressed="true"] { background: var(--card); color: var(--foreground); border-color: var(--border); box-shadow: 0 1px 2px rgba(0,0,0,0.06); font-weight: 600; }
     /* Subtle scrollbar */
     ::-webkit-scrollbar { height: 8px; width: 8px; }
     ::-webkit-scrollbar-track { background: transparent; }
@@ -78,7 +88,7 @@
           2026 Open-Source LLM Index &amp; Benchmark Explorer
         </h1>
         <p class="text-xs sm:text-sm text-[var(--muted-foreground)] max-w-3xl">
-          Chronological registry of 117 open-weight releases in 2026 with architecture specs, MoE active parameters, computer-use tracking, Artificial Analysis Intelligence Index scores, 100 published benchmarks, and 195 OpenEvals local quantized variants.
+          Interactive 2026 open-weight LLM leaderboards by task category, chronological registry of 117 releases, 100 published benchmarks, and 195 OpenEvals local quantized variants.
         </p>
       </div>
       <div class="flex flex-wrap items-center gap-2 shrink-0">
@@ -121,15 +131,92 @@
 
     <!-- Main Navigation Tabs -->
     <nav aria-label="Views" class="flex items-center gap-1 sm:gap-4 border-b border-[var(--border)] overflow-x-auto whitespace-nowrap">
-      <button id="tab-catalog" class="tab-btn px-3 py-2.5 text-xs sm:text-sm text-[var(--muted-foreground)]" role="tab" aria-selected="true" data-tab="catalog">Chronological Catalog</button>
+      <button id="tab-leaderboards" class="tab-btn px-3 py-2.5 text-xs sm:text-sm text-[var(--muted-foreground)] inline-flex items-center gap-1.5" role="tab" aria-selected="true" data-tab="leaderboards">Top Models &amp; Charts</button>
+      <button id="tab-catalog" class="tab-btn px-3 py-2.5 text-xs sm:text-sm text-[var(--muted-foreground)]" role="tab" aria-selected="false" data-tab="catalog">Chronological Catalog</button>
       <button id="tab-matrix" class="tab-btn px-3 py-2.5 text-xs sm:text-sm text-[var(--muted-foreground)]" role="tab" aria-selected="false" data-tab="matrix">Benchmark Matrix</button>
       <button id="tab-compare" class="tab-btn px-3 py-2.5 text-xs sm:text-sm text-[var(--muted-foreground)]" role="tab" aria-selected="false" data-tab="compare">Head-to-Head Compare</button>
-      <button id="tab-trends" class="tab-btn px-3 py-2.5 text-xs sm:text-sm text-[var(--muted-foreground)]" role="tab" aria-selected="false" data-tab="trends">2026 Trends &amp; Charts</button>
-      <button id="tab-local" class="tab-btn px-3 py-2.5 text-xs sm:text-sm text-[var(--muted-foreground)] inline-flex items-center gap-1.5" role="tab" aria-selected="false" data-tab="local">Local &amp; Quants (OpenEvals) <span class="px-1.5 py-0.5 rounded text-[10px] tabular-nums bg-[var(--secondary)] text-[var(--secondary-foreground)]">195</span></button>
+      <button id="tab-trends" class="tab-btn px-3 py-2.5 text-xs sm:text-sm text-[var(--muted-foreground)]" role="tab" aria-selected="false" data-tab="trends">2026 Trends</button>
+      <button id="tab-local" class="tab-btn px-3 py-2.5 text-xs sm:text-sm text-[var(--muted-foreground)] inline-flex items-center gap-1.5" role="tab" aria-selected="false" data-tab="local">Local &amp; Quants <span class="px-1.5 py-0.5 rounded text-[10px] tabular-nums bg-[var(--secondary)] text-[var(--secondary-foreground)]">195</span></button>
     </nav>
 
+    <!-- VIEW 0: TOP MODELS & CHARTS (ARTIFICIAL ANALYSIS STYLE) -->
+    <section id="view-leaderboards" class="space-y-4">
+      <!-- Main AA-Style Chart Card -->
+      <div class="bg-[var(--card)] border border-[var(--border)] rounded-xl overflow-hidden">
+        <!-- Category Pill Bar -->
+        <div id="aa-cat-bar" class="flex items-center gap-1.5 px-3 py-2.5 bg-[var(--sidebar)] border-b border-[var(--border)] overflow-x-auto whitespace-nowrap">
+          <button type="button" class="aa-cat-pill px-3 py-1.5 rounded-lg text-xs border border-transparent text-[var(--muted-foreground)] hover:text-[var(--foreground)]" aria-pressed="true" data-cat="aa_index">Intelligence Index</button>
+          <button type="button" class="aa-cat-pill px-3 py-1.5 rounded-lg text-xs border border-transparent text-[var(--muted-foreground)] hover:text-[var(--foreground)]" aria-pressed="false" data-cat="overall">All-Categories Combined</button>
+          <button type="button" class="aa-cat-pill px-3 py-1.5 rounded-lg text-xs border border-transparent text-[var(--muted-foreground)] hover:text-[var(--foreground)]" aria-pressed="false" data-cat="computer_use">Computer-Use &amp; GUI</button>
+          <button type="button" class="aa-cat-pill px-3 py-1.5 rounded-lg text-xs border border-transparent text-[var(--muted-foreground)] hover:text-[var(--foreground)]" aria-pressed="false" data-cat="coding">Agentic Coding &amp; SWE</button>
+          <button type="button" class="aa-cat-pill px-3 py-1.5 rounded-lg text-xs border border-transparent text-[var(--muted-foreground)] hover:text-[var(--foreground)]" aria-pressed="false" data-cat="terminal">Terminal &amp; CLI</button>
+          <button type="button" class="aa-cat-pill px-3 py-1.5 rounded-lg text-xs border border-transparent text-[var(--muted-foreground)] hover:text-[var(--foreground)]" aria-pressed="false" data-cat="reasoning">Reasoning &amp; Math</button>
+          <button type="button" class="aa-cat-pill px-3 py-1.5 rounded-lg text-xs border border-transparent text-[var(--muted-foreground)] hover:text-[var(--foreground)]" aria-pressed="false" data-cat="agents">Knowledge Work &amp; Agents</button>
+          <button type="button" class="aa-cat-pill px-3 py-1.5 rounded-lg text-xs border border-transparent text-[var(--muted-foreground)] hover:text-[var(--foreground)]" aria-pressed="false" data-cat="multimodal">Multimodal &amp; Cyber</button>
+          <button type="button" class="aa-cat-pill px-3 py-1.5 rounded-lg text-xs border border-transparent text-[var(--muted-foreground)] hover:text-[var(--foreground)]" aria-pressed="false" data-cat="local_oe">Local &amp; Quants (OpenEvals)</button>
+        </div>
+
+        <!-- Chart Header & Controls -->
+        <div class="p-4 sm:p-5 space-y-4">
+          <div class="flex flex-col lg:flex-row lg:items-start justify-between gap-3">
+            <div class="space-y-1 min-w-0">
+              <div class="flex flex-wrap items-center gap-2">
+                <h2 id="aa-chart-title" class="text-base sm:text-lg font-semibold tracking-tight text-[var(--foreground)]">Artificial Analysis Intelligence Index (Open Weights)</h2>
+                <span id="aa-chart-count" class="px-2 py-0.5 rounded-full text-[11px] tabular-nums bg-[var(--secondary)] text-[var(--secondary-foreground)]">0 models</span>
+              </div>
+              <p id="aa-chart-subtitle" class="text-xs text-[var(--muted-foreground)] max-w-3xl"></p>
+            </div>
+            <div class="flex flex-wrap items-center gap-2 shrink-0">
+              <select id="aa-metric-select" aria-label="Select metric" class="px-2.5 py-1.5 rounded-md bg-[var(--background)] border border-[var(--border)] text-[var(--foreground)] text-xs font-medium"></select>
+              <select id="aa-size-filter" aria-label="Filter by size or architecture" class="px-2.5 py-1.5 rounded-md bg-[var(--background)] border border-[var(--border)] text-[var(--foreground)] text-xs">
+                <option value="all">All Sizes &amp; Archs</option>
+                <option value="small">Compact (≤ 40B total)</option>
+                <option value="medium">Mid-Size (≤ 150B total)</option>
+                <option value="moe">MoE Only</option>
+                <option value="dense">Dense Only</option>
+                <option value="cu">Computer-Use Only</option>
+              </select>
+              <select id="aa-min-evals" aria-label="Minimum evaluations" class="hidden px-2.5 py-1.5 rounded-md bg-[var(--background)] border border-[var(--border)] text-[var(--foreground)] text-xs">
+                <option value="1">1+ evals</option>
+                <option value="2">2+ evals</option>
+                <option value="3">3+ evals</option>
+              </select>
+              <select id="aa-local-vram" aria-label="Max VRAM filter" class="hidden px-2.5 py-1.5 rounded-md bg-[var(--background)] border border-[var(--border)] text-[var(--foreground)] text-xs">
+                <option value="best_per_model">Best quant per model</option>
+                <option value="all_local">All local variants</option>
+                <option value="24">Local ≤ 24 GB VRAM</option>
+                <option value="32">Local ≤ 32 GB VRAM</option>
+                <option value="48">Local ≤ 48 GB VRAM</option>
+                <option value="64">Local ≤ 64 GB VRAM</option>
+              </select>
+            </div>
+          </div>
+
+          <!-- Vertical Bar Chart Area -->
+          <div class="relative">
+            <div id="aa-chart-scroll" class="overflow-x-auto pb-2">
+              <div id="aa-chart-stage" class="relative min-w-max pt-4 px-2"></div>
+            </div>
+            <div id="aa-chart-tooltip" class="hidden pointer-events-none fixed z-50 max-w-xs px-3 py-2 rounded-lg text-xs bg-[var(--card)] border border-[var(--border)] shadow-xl text-[var(--foreground)] space-y-1"></div>
+          </div>
+
+          <!-- Lab Color Legend -->
+          <div id="aa-lab-legend" class="flex flex-wrap items-center gap-x-3 gap-y-1.5 pt-2 border-t border-[var(--border)] text-[11px] text-[var(--muted-foreground)]"></div>
+        </div>
+      </div>
+
+      <!-- At-a-Glance Category Podium Cards -->
+      <div class="space-y-2">
+        <div class="flex flex-wrap items-baseline justify-between gap-2">
+          <h3 class="text-sm font-semibold text-[var(--foreground)]">Top Open-Source Models by Task Category (At a Glance)</h3>
+          <span class="text-xs text-[var(--muted-foreground)]">Click any category card to open its full chart above, or click a model to inspect all scores.</span>
+        </div>
+        <div id="aa-podium-grid" class="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-3"></div>
+      </div>
+    </section>
+
     <!-- VIEW 1: CHRONOLOGICAL CATALOG -->
-    <section id="view-catalog" class="space-y-3">
+    <section id="view-catalog" class="hidden space-y-3">
       <!-- Search + Mobile Filter Toggle -->
       <div class="flex flex-col sm:flex-row items-stretch sm:items-center gap-2">
         <div class="relative flex-1 min-w-0">
@@ -547,7 +634,7 @@
     });
 
     // State
-    let activeTab = 'catalog';
+    let activeTab = 'leaderboards';
     let sortKey = 'd';
     let sortDir = 1; // 1 asc, -1 desc
     let matrixDomain = 'coding';
@@ -1322,11 +1409,12 @@
       document.querySelectorAll('.tab-btn').forEach(btn => {
         btn.setAttribute('aria-selected', btn.dataset.tab === tab ? 'true' : 'false');
       });
-      ['catalog', 'matrix', 'compare', 'trends', 'local'].forEach(t => {
+      ['leaderboards', 'catalog', 'matrix', 'compare', 'trends', 'local'].forEach(t => {
         document.getElementById(`view-${t}`).classList.toggle('hidden', t !== tab);
       });
       if (tab === 'matrix') renderMatrix();
       if (tab === 'compare') renderCompare();
+      if (tab === 'leaderboards') renderAAChart();
       if (tab === 'local') renderLocal();
       if (tab === 'trends') {
         requestAnimationFrame(() => { drawScatter(); drawOSWorldBars(); drawMonthlyChart(); });
@@ -1431,7 +1519,520 @@
     window.addEventListener('resize', () => { if (activeTab === 'trends') { drawScatter(); drawMonthlyChart(); } });
     window.addEventListener('themechange', () => { if (activeTab === 'trends') { drawScatter(); drawMonthlyChart(); } });
 
+    // =========================================================================
+    // ARTIFICIAL ANALYSIS-STYLE LEADERBOARD CHARTS & COMPOSITE SCORING
+    // =========================================================================
+    const LAB_STYLES = {
+      'DeepSeek':              { color: '#2448E8', short: 'DS' },
+      'Moonshot AI':           { color: '#1B6EF3', short: 'K' },
+      'Alibaba Cloud':         { color: '#F26A1B', short: 'Q' },
+      'Meta':                  { color: '#1877F2', short: 'M' },
+      'Mistral AI':            { color: '#E83A14', short: 'Mi' },
+      'Z.ai':                  { color: '#27272A', short: 'Z' },
+      'Google':                { color: '#22A055', short: 'G' },
+      'Tencent':               { color: '#38BDF8', short: 'Hy' },
+      'MiniMax':               { color: '#7C3AED', short: 'MM' },
+      'Xiaomi':                { color: '#F97316', short: 'Xi' },
+      'Amazon':                { color: '#EA8C00', short: 'Az' },
+      'StepFun':               { color: '#14B8A6', short: 'SF' },
+      'NVIDIA':                { color: '#65A30D', short: 'NV' },
+      'Thinking Machines Lab': { color: '#9333EA', short: 'TM' },
+      'InclusionAI':           { color: '#0EA5E9', short: 'In' },
+      'Prime Intellect':       { color: '#4F46E5', short: 'PI' },
+      'Reflection':            { color: '#EC4899', short: 'Rf' },
+      'Meituan':               { color: '#EAB308', short: 'Mt' },
+      'Cohere':                { color: '#0F766E', short: 'Co' },
+      'BOSS Zhipin':           { color: '#6366F1', short: 'BZ' },
+      'Liquid AI':             { color: '#06B6D4', short: 'Lq' },
+      'Baidu':                 { color: '#2563EB', short: 'Bd' },
+      'Recursive':             { color: '#8B5CF6', short: 'Rc' },
+      'unsloth':               { color: '#16A34A', short: 'Un' },
+      'ISTA-DASLab':           { color: '#DC2626', short: 'IS' },
+      'QUASAR-QAT':            { color: '#9333EA', short: 'QS' },
+    };
+
+    function getLabStyle(lab) {
+      if (LAB_STYLES[lab]) return LAB_STYLES[lab];
+      const palette = ['#3B82F6','#10B981','#F59E0B','#EF4444','#8B5CF6','#EC4899','#06B6D4','#84CC16'];
+      let h = 0;
+      const s = String(lab || 'OS');
+      for (let i = 0; i < s.length; i++) h = (h * 31 + s.charCodeAt(i)) >>> 0;
+      const initials = s.split(/\s+/).map(w => w[0]).join('').slice(0, 2).toUpperCase() || 'OS';
+      return { color: palette[h % palette.length], short: initials };
+    }
+
+    const AA_CATEGORIES = {
+      aa_index: {
+        title: 'Artificial Analysis Intelligence Index (2026 Open Weights)',
+        desc: 'Official Artificial Analysis Intelligence Index scores for 2026 open-weight releases. Switch between v5.1.1 (latest 9-eval composite), v5.0.x, and v4.3.2 (broadest full-year coverage).',
+        metrics: [
+          { id: 'v51', label: 'AA Index v5.1.1 (Latest)' },
+          { id: 'v50', label: 'AA Index v5.0.x' },
+          { id: 'v43', label: 'AA Index v4.3.2 (Full Year)' },
+        ],
+        benches: []
+      },
+      overall: {
+        title: 'All-Categories Combined Score (0–100 Frontier Index)',
+        desc: 'Average of each model’s normalized category scores across AA Index, Computer-Use & GUI, Agentic Coding & SWE, Terminal & CLI, Reasoning & Math, Knowledge Work & Agents, and Multimodal & Cyber (100 = 2026 open-weight frontier).',
+        metrics: [
+          { id: '__overall__', label: 'Overall Combined Score (0–100)' },
+        ],
+        benches: []
+      },
+      computer_use: {
+        title: 'Computer-Use & GUI Grounding Leaderboard',
+        desc: 'Combined score incorporates 6 evaluations: OSWorld-Verified, OSWorld V2.1, ScreenSpot Pro, WebArena-Verified, AndroidWorld, and SWE-MM. Use the dropdown to view any single benchmark directly.',
+        benches: ['OSWorld V2.1', 'OSWorld-Verified', 'ScreenSpot Pro', 'AndroidWorld', 'WebArena-Verified', 'SWE-MM']
+      },
+      coding: {
+        title: 'Agentic Coding & SWE Leaderboard',
+        desc: 'Combined score incorporates 12 coding & software engineering evaluations: DeepSWE v1.1, SWE-bench Verified, SWE-bench Pro, SWE-bench Pro v2 Hard, FrontierSWE, FrontierSWE v2, SWE-Marathon, SWE-sweep, NL2Repo-Bench, ProgramBench, LiveCodeBench v6, and Coding Agent Index.',
+        benches: ['DeepSWE v1.1', 'SWE-bench Pro', 'SWE-bench Verified', 'SWE-bench Pro v2 Hard', 'FrontierSWE', 'FrontierSWE v2', 'SWE-Marathon', 'SWE-sweep', 'NL2Repo-Bench', 'ProgramBench', 'LiveCodeBench v6', 'Coding Agent Index (Vibe)']
+      },
+      terminal: {
+        title: 'Terminal & CLI Agent Leaderboard',
+        desc: 'Combined score incorporates 7 terminal evaluations: Terminal-Bench 4.1, Terminal-Bench 4.0, Terminal-Bench 3.0, Terminal-Bench 2.1, Terminal-Bench 2.0, Terminal-Bench Science 0.1, and FrontierCode-AA 2.0.',
+        benches: ['Terminal-Bench 4.1', 'Terminal-Bench 4.0', 'Terminal-Bench 3.0', 'Terminal-Bench 2.1', 'Terminal-Bench 2.0', 'Terminal-Bench Science 0.1', 'FrontierCode-AA 2.0']
+      },
+      reasoning: {
+        title: 'Reasoning & Math Leaderboard',
+        desc: 'Combined score incorporates 10 reasoning & math evaluations: GPQA Diamond, AIME 2026, HLE, HLE w/ Tools, HLE-Diamond, MMLU-Pro, HMMT Feb 2026, IMOAnswerBench, THU-ResearchMath, and FrontierMath T1-3.',
+        benches: ['GPQA Diamond', 'HLE', 'HLE w/ Tools', 'HLE-Diamond', 'AIME 2026', 'MMLU-Pro', 'HMMT Feb 2026', 'IMOAnswerBench', 'THU-ResearchMath', 'FrontierMath T1-3']
+      },
+      agents: {
+        title: 'Knowledge Work & Agents Leaderboard',
+        desc: 'Combined score incorporates 13 agentic & enterprise evaluations: AA-Briefcase v1.1, GDPval-AA v2.1, AutomationBench, APEX-Agents, BrowseComp, Agents’ Last Exam, GDP.pdf, MCP-Atlas, MCPMark-Verified, Toolathlon, OfficeQA Pro v2, CoWorkBench, and JobBench.',
+        benches: ['AA-Briefcase v1.1', 'GDPval-AA v2.1', 'AutomationBench', 'APEX-Agents', 'BrowseComp', "Agents' Last Exam", 'GDP.pdf', 'MCP-Atlas', 'MCPMark-Verified', 'Toolathlon', 'OfficeQA Pro v2', 'CoWorkBench', 'JobBench']
+      },
+      multimodal: {
+        title: 'Multimodal, Vision & Cyber Leaderboard',
+        desc: 'Combined score incorporates 9 multimodal & security evaluations: MMMU-Pro, CharXiv (RQ), MathVision, VideoMME v2, OmniDocBench 1.5, CyberGym, ExploitBench, ExploitGym, and AA-Omniscience Acc.',
+        benches: ['CyberGym', 'ExploitBench', 'ExploitGym', 'MMMU-Pro', 'CharXiv (RQ)', 'MathVision', 'VideoMME v2', 'OmniDocBench 1.5', 'AA-Omniscience Acc']
+      },
+      local_oe: {
+        title: 'Local & Quantized Models Leaderboard (OpenEvals)',
+        desc: 'Real-world quantized evaluations from OpenEvals across llama.cpp, vLLM, TabbyAPI, and oMLX. Filter by VRAM budget (≤ 24 GB, ≤ 32 GB, ≤ 64 GB) or compare all quant variants.',
+        metrics: [
+          { id: 'ix', label: 'OpenEvals Index v0.2' },
+          { id: 'ds', label: 'DeepSWE-113 (%)' },
+          { id: 't2', label: 'Terminal-Bench 2.1 (%)' },
+          { id: 't4', label: 'Terminal-Bench 4.1 (%)' },
+          { id: 'ab', label: 'AutomationBench (%)' },
+          { id: 'pl', label: 'PLE (%)' },
+        ],
+        benches: []
+      }
+    };
+
+    // Precompute max per benchmark across all 117 models for 0-100 frontier normalization
+    const BENCH_MAX = {};
+    MODELS.forEach(m => {
+      Object.entries(m.b || {}).forEach(([bk, bv]) => {
+        const v = parseFirstNum(bv);
+        if (v !== null && v > 0) BENCH_MAX[bk] = Math.max(BENCH_MAX[bk] || 0, v);
+      });
+    });
+    const AA_MAX = {
+      v51: Math.max(...MODELS.map(m => parseFirstNum(m.v51) || 0)),
+      v50: Math.max(...MODELS.map(m => parseFirstNum(m.v50) || 0)),
+      v43: Math.max(...MODELS.map(m => parseFirstNum(m.v43) || 0)),
+    };
+
+    function computeCategoryScore(m, catKey) {
+      const bks = AA_CATEGORIES[catKey]?.benches || [];
+      const parts = [];
+      bks.forEach(bk => {
+        const raw = m.b && m.b[bk];
+        const v = parseFirstNum(raw);
+        if (v !== null && BENCH_MAX[bk] > 0) {
+          const norm = Math.min(100, (v / BENCH_MAX[bk]) * 100);
+          parts.push({ bk, raw: String(raw), num: v, norm });
+        }
+      });
+      if (!parts.length) return null;
+      const score = parts.reduce((acc, p) => acc + p.norm, 0) / parts.length;
+      return { score, count: parts.length, parts };
+    }
+
+    function computeOverallScore(m) {
+      const catKeys = ['computer_use', 'coding', 'terminal', 'reasoning', 'agents', 'multimodal'];
+      const parts = [];
+      // Include latest AA Index normalized to 100 if available
+      const v51 = parseFirstNum(m.v51);
+      const v50 = parseFirstNum(m.v50);
+      const v43 = parseFirstNum(m.v43);
+      if (v51 !== null && AA_MAX.v51 > 0) parts.push({ bk: 'AA Index v5.1.1', raw: String(m.v51), norm: (v51 / AA_MAX.v51) * 100 });
+      else if (v50 !== null && AA_MAX.v50 > 0) parts.push({ bk: 'AA Index v5.0.x', raw: String(m.v50), norm: (v50 / AA_MAX.v50) * 100 });
+      else if (v43 !== null && AA_MAX.v43 > 0) parts.push({ bk: 'AA Index v4.3.2', raw: String(m.v43), norm: (v43 / AA_MAX.v43) * 100 });
+
+      catKeys.forEach(ck => {
+        const res = computeCategoryScore(m, ck);
+        if (res) {
+          parts.push({ bk: AA_CATEGORIES[ck].title.replace(' Leaderboard', ''), raw: `${res.score.toFixed(1)} (${res.count} eval${res.count > 1 ? 's' : ''})`, norm: res.score });
+        }
+      });
+      if (!parts.length) return null;
+      const score = parts.reduce((acc, p) => acc + p.norm, 0) / parts.length;
+      return { score, count: parts.length, parts };
+    }
+
+    let aaActiveCat = 'aa_index';
+    let aaActiveMetric = 'v51';
+
+    function populateAAMetricSelect(catKey) {
+      const sel = document.getElementById('aa-metric-select');
+      const cat = AA_CATEGORIES[catKey];
+      sel.innerHTML = '';
+      if (cat.metrics && cat.metrics.length) {
+        cat.metrics.forEach(opt => {
+          const el = document.createElement('option');
+          el.value = opt.id;
+          el.textContent = opt.label;
+          sel.appendChild(el);
+        });
+        aaActiveMetric = cat.metrics[0].id;
+      } else {
+        const comb = document.createElement('option');
+        comb.value = '__combined__';
+        comb.textContent = 'Combined Category Score (0–100)';
+        sel.appendChild(comb);
+        cat.benches.forEach(bk => {
+          const el = document.createElement('option');
+          el.value = bk;
+          el.textContent = bk;
+          sel.appendChild(el);
+        });
+        aaActiveMetric = '__combined__';
+      }
+      sel.value = aaActiveMetric;
+
+      // Toggle contextual filter controls
+      const isLocal = catKey === 'local_oe';
+      const isCombined = aaActiveMetric === '__combined__' || aaActiveMetric === '__overall__';
+      document.getElementById('aa-size-filter').classList.toggle('hidden', isLocal);
+      document.getElementById('aa-local-vram').classList.toggle('hidden', !isLocal);
+      document.getElementById('aa-min-evals').classList.toggle('hidden', !isCombined || isLocal);
+    }
+
+    function passesSizeFilter(m, mode) {
+      if (mode === 'all') return true;
+      const sNum = parseParamNum(m.s);
+      if (mode === 'small') return sNum > 0 && sNum <= 40e9;
+      if (mode === 'medium') return sNum > 0 && sNum <= 150e9;
+      if (mode === 'moe') return m.m === 'MoE';
+      if (mode === 'dense') return m.m === 'Dense';
+      if (mode === 'cu') return m.cu === 'Yes' || m.cu.startsWith('Partial');
+      return true;
+    }
+
+    function shortModelName(name) {
+      return name
+        .replace(' Preview', '')
+        .replace(' 770B-A49B', '')
+        .replace(' 220B-A12B', '')
+        .replace(' 120B-A12B', '')
+        .replace(' 422B-A24B', '')
+        .replace(' 95B-A7B', '')
+        .replace(' 816B-A42B', '')
+        .replace(' 1.1T-A55B', '')
+        .replace(' 2.74T-A66B', '')
+        .replace(' 1.6T-A48B', '')
+        .replace(' 550B-A55B', '')
+        .replace(' 125B-A6B', '')
+        .replace(' 2.4T-A95B', ' 2.4T');
+    }
+
+    function renderAAChart() {
+      const cat = AA_CATEGORIES[aaActiveCat];
+      const metric = document.getElementById('aa-metric-select').value;
+      const sizeMode = document.getElementById('aa-size-filter').value;
+      const minEvals = parseInt(document.getElementById('aa-min-evals').value || '1', 10);
+      const localVram = document.getElementById('aa-local-vram').value;
+
+      const isCombined = metric === '__combined__' || metric === '__overall__';
+      document.getElementById('aa-min-evals').classList.toggle('hidden', !isCombined || aaActiveCat === 'local_oe');
+
+      let items = [];
+      let scaleMax = 100;
+      let isIntegerDisplay = false;
+
+      if (aaActiveCat === 'aa_index') {
+        isIntegerDisplay = metric === 'v51';
+        MODELS.forEach(m => {
+          if (!passesSizeFilter(m, sizeMode)) return;
+          const v = parseFirstNum(m[metric]);
+          if (v === null) return;
+          items.push({
+            label: shortModelName(m.n),
+            fullName: m.n,
+            lab: m.l,
+            score: v,
+            displayScore: isIntegerDisplay ? String(Math.round(v)) : v.toFixed(1),
+            meta: `${m.l} · ${m.s} (${m.m}) · ${m.d}`,
+            breakdown: [{ bk: document.getElementById('aa-metric-select').selectedOptions[0].textContent, raw: String(m[metric]) }],
+            drawerModel: m.n
+          });
+        });
+        scaleMax = Math.max(50, ...items.map(x => x.score)) * 1.12;
+      } else if (aaActiveCat === 'overall') {
+        MODELS.forEach(m => {
+          if (!passesSizeFilter(m, sizeMode)) return;
+          const res = computeOverallScore(m);
+          if (!res || res.count < minEvals) return;
+          items.push({
+            label: shortModelName(m.n),
+            fullName: m.n,
+            lab: m.l,
+            score: res.score,
+            displayScore: String(Math.round(res.score)),
+            meta: `${m.l} · ${m.s} (${m.m}) · ${res.count} categories`,
+            breakdown: res.parts,
+            drawerModel: m.n
+          });
+        });
+        scaleMax = 108;
+      } else if (aaActiveCat === 'local_oe') {
+        let pool = LOCAL_VARIANTS.filter(v => v[metric] != null);
+        if (localVram === 'all_local') {
+          pool = pool.filter(v => v.e !== 'API');
+        } else if (localVram !== 'best_per_model') {
+          const lim = parseFloat(localVram);
+          pool = pool.filter(v => v.e !== 'API' && v.vr != null && v.vr <= lim);
+        } else {
+          // Best local (or overall) variant per base_model
+          const byBm = {};
+          pool.forEach(v => {
+            if (!byBm[v.bm] || v[metric] > byBm[v.bm][metric]) byBm[v.bm] = v;
+          });
+          pool = Object.values(byBm);
+        }
+        pool.sort((a, b) => b[metric] - a[metric]);
+        pool.slice(0, 40).forEach(v => {
+          const catModel = MODELS.find(m => m.n === v.cm);
+          const labName = catModel ? catModel.l : (v.o || 'Local');
+          items.push({
+            label: `${v.bm} ${v.q || v.p || ''}`.trim(),
+            fullName: v.m,
+            lab: labName,
+            score: v[metric],
+            displayScore: v[metric].toFixed(1),
+            meta: `${v.o || '—'} · ${v.p || '—'} · ${v.e || '—'} · ${v.vr != null ? v.vr + ' GB VRAM' : 'API'}`,
+            breakdown: [
+              { bk: 'Index v0.2', raw: v.ix != null ? v.ix.toFixed(1) : '—' },
+              { bk: 'DeepSWE-113', raw: v.ds != null ? v.ds.toFixed(1) : '—' },
+              { bk: 'TB 2.1', raw: v.t2 != null ? v.t2.toFixed(1) : '—' },
+              { bk: 'TB 4.1', raw: v.t4 != null ? v.t4.toFixed(1) : '—' },
+              { bk: 'Speed', raw: v.ts != null ? v.ts.toFixed(1) + ' tok/s' : '—' },
+            ],
+            drawerModel: v.cm || null,
+            localBase: v.bm
+          });
+        });
+        scaleMax = Math.max(50, ...items.map(x => x.score)) * 1.12;
+      } else {
+        MODELS.forEach(m => {
+          if (!passesSizeFilter(m, sizeMode)) return;
+          if (metric === '__combined__') {
+            const res = computeCategoryScore(m, aaActiveCat);
+            if (!res || res.count < minEvals) return;
+            items.push({
+              label: shortModelName(m.n),
+              fullName: m.n,
+              lab: m.l,
+              score: res.score,
+              displayScore: String(Math.round(res.score)),
+              meta: `${m.l} · ${m.s} (${m.m}) · ${res.count} eval${res.count > 1 ? 's' : ''}`,
+              breakdown: res.parts,
+              drawerModel: m.n
+            });
+          } else {
+            const raw = m.b && m.b[metric];
+            const v = parseFirstNum(raw);
+            if (v === null) return;
+            items.push({
+              label: shortModelName(m.n),
+              fullName: m.n,
+              lab: m.l,
+              score: v,
+              displayScore: v >= 100 ? String(Math.round(v)) : v.toFixed(1),
+              meta: `${m.l} · ${m.s} (${m.m}) · ${m.d}`,
+              breakdown: [{ bk: metric, raw: String(raw) }],
+              drawerModel: m.n
+            });
+          }
+        });
+        const mx = Math.max(10, ...items.map(x => x.score));
+        scaleMax = metric === '__combined__' ? 108 : mx * 1.12;
+      }
+
+      items.sort((a, b) => b.score - a.score);
+
+      const metricLabel = document.getElementById('aa-metric-select').selectedOptions[0]?.textContent || '';
+      document.getElementById('aa-chart-title').textContent = (metric === '__combined__' || metric === '__overall__' || aaActiveCat === 'aa_index' || aaActiveCat === 'local_oe')
+        ? cat.title
+        : `${metric} — ${cat.title.replace(' Leaderboard', '')}`;
+      document.getElementById('aa-chart-subtitle').textContent = cat.desc;
+      document.getElementById('aa-chart-count').textContent = `${items.length} model${items.length !== 1 ? 's' : ''}`;
+
+      const stage = document.getElementById('aa-chart-stage');
+      if (!items.length) {
+        stage.innerHTML = '<div class="py-12 text-center text-xs text-[var(--muted-foreground)]">No models match the selected category and filter criteria. Try lowering Min evals or switching to All Sizes.</div>';
+        document.getElementById('aa-lab-legend').innerHTML = '';
+        return;
+      }
+
+      const CHART_H = 220;
+      const labsPresent = new Map();
+
+      const barsHtml = items.map((it, idx) => {
+        const st = getLabStyle(it.lab);
+        labsPresent.set(it.lab, st);
+        const hPx = Math.max(26, Math.round((it.score / scaleMax) * CHART_H));
+        return `<div class="aa-bar-col" data-idx="${idx}">
+          <div class="w-full flex items-end justify-center" style="height:${CHART_H}px;">
+            <div class="aa-bar tabular-nums shadow-sm" style="height:${hPx}px; background:${st.color};">${escapeHtml(it.displayScore)}</div>
+          </div>
+          <div class="aa-lab-badge" style="background:${st.color};" title="${escapeHtml(it.lab)}">${escapeHtml(st.short)}</div>
+          <div class="aa-x-label-wrap">
+            <div class="aa-x-label" title="${escapeHtml(it.fullName)}">${escapeHtml(it.label)}</div>
+          </div>
+        </div>`;
+      }).join('');
+
+      stage.innerHTML = `
+        <div class="relative">
+          <div class="pointer-events-none absolute inset-x-0 top-0 flex flex-col justify-between" style="height:${CHART_H}px;">
+            <div class="border-t border-dashed border-[var(--border)] opacity-70"></div>
+            <div class="border-t border-dashed border-[var(--border)] opacity-70"></div>
+            <div class="border-t border-dashed border-[var(--border)] opacity-70"></div>
+            <div class="border-t border-[var(--border)]"></div>
+          </div>
+          <div class="relative z-10 flex items-end gap-1.5">${barsHtml}</div>
+        </div>
+      `;
+
+      // Interactive hover tooltip + click to inspect
+      const tip = document.getElementById('aa-chart-tooltip');
+      stage.querySelectorAll('.aa-bar-col').forEach(col => {
+        const it = items[parseInt(col.dataset.idx, 10)];
+        col.addEventListener('mouseenter', (e) => {
+          const rows = (it.breakdown || []).slice(0, 7).map(b =>
+            `<div class="flex items-center justify-between gap-3"><span class="text-[var(--muted-foreground)] truncate">${escapeHtml(b.bk)}</span><span class="tabular-nums font-medium shrink-0">${escapeHtml(b.raw)}</span></div>`
+          ).join('');
+          const more = (it.breakdown || []).length > 7 ? `<div class="text-[10px] text-[var(--muted-foreground)]">+${it.breakdown.length - 7} more benchmarks…</div>` : '';
+          tip.innerHTML = `
+            <div class="font-semibold text-[var(--foreground)]">${escapeHtml(it.fullName)}</div>
+            <div class="text-[11px] text-[var(--muted-foreground)]">${escapeHtml(it.meta)}</div>
+            <div class="pt-1 mt-1 border-t border-[var(--border)] space-y-0.5 text-[11px]">${rows}${more}</div>
+          `;
+          tip.classList.remove('hidden');
+          tip.style.left = Math.min(window.innerWidth - 290, e.clientX + 14) + 'px';
+          tip.style.top = Math.max(10, e.clientY - 24) + 'px';
+        });
+        col.addEventListener('mousemove', (e) => {
+          tip.style.left = Math.min(window.innerWidth - 290, e.clientX + 14) + 'px';
+          tip.style.top = Math.max(10, e.clientY - 24) + 'px';
+        });
+        col.addEventListener('mouseleave', () => tip.classList.add('hidden'));
+        col.addEventListener('click', () => {
+          tip.classList.add('hidden');
+          if (it.drawerModel) openDrawer(it.drawerModel);
+          else if (it.localBase) {
+            document.getElementById('local-filter-base').value = it.localBase;
+            switchTab('local');
+            renderLocal();
+          }
+        });
+      });
+
+      // Render lab color legend
+      const legendEl = document.getElementById('aa-lab-legend');
+      legendEl.innerHTML = Array.from(labsPresent.entries()).map(([lab, st]) =>
+        `<span class="inline-flex items-center gap-1.5"><span class="w-2.5 h-2.5 rounded-sm shrink-0" style="background:${st.color};"></span>${escapeHtml(lab)}</span>`
+      ).join('');
+    }
+
+    function renderPodiumGrid() {
+      const cards = [
+        { key: 'aa_index', label: 'AA Intelligence Index (v5.1.1)', getter: () => MODELS.map(m => ({ n: m.n, l: m.l, v: parseFirstNum(m.v51), disp: m.v51 })).filter(x => x.v !== null).sort((a,b) => b.v - a.v).slice(0, 5) },
+        { key: 'computer_use', label: 'Computer-Use & GUI', getter: () => MODELS.map(m => { const r = computeCategoryScore(m, 'computer_use'); return r ? { n: m.n, l: m.l, v: r.score, disp: Math.round(r.score) + '/100' } : null; }).filter(Boolean).sort((a,b) => b.v - a.v).slice(0, 5) },
+        { key: 'coding', label: 'Agentic Coding & SWE', getter: () => MODELS.map(m => { const r = computeCategoryScore(m, 'coding'); return r ? { n: m.n, l: m.l, v: r.score, disp: Math.round(r.score) + '/100' } : null; }).filter(Boolean).sort((a,b) => b.v - a.v).slice(0, 5) },
+        { key: 'terminal', label: 'Terminal & CLI', getter: () => MODELS.map(m => { const r = computeCategoryScore(m, 'terminal'); return r ? { n: m.n, l: m.l, v: r.score, disp: Math.round(r.score) + '/100' } : null; }).filter(Boolean).sort((a,b) => b.v - a.v).slice(0, 5) },
+        { key: 'reasoning', label: 'Reasoning & Math', getter: () => MODELS.map(m => { const r = computeCategoryScore(m, 'reasoning'); return r ? { n: m.n, l: m.l, v: r.score, disp: Math.round(r.score) + '/100' } : null; }).filter(Boolean).sort((a,b) => b.v - a.v).slice(0, 5) },
+        { key: 'local_oe', label: 'Local Quantized (≤ 32 GB VRAM)', getter: () => {
+          const byBm = {};
+          LOCAL_VARIANTS.filter(v => v.e !== 'API' && v.vr != null && v.vr <= 32 && v.ix != null).forEach(v => {
+            if (!byBm[v.bm] || v.ix > byBm[v.bm].ix) byBm[v.bm] = v;
+          });
+          return Object.values(byBm).sort((a,b) => b.ix - a.ix).slice(0, 5).map(v => ({
+            n: `${v.bm} ${v.q || ''}`.trim(),
+            drawer: v.cm || null,
+            l: v.o || 'Local',
+            v: v.ix,
+            disp: `${v.ix.toFixed(1)} · ${v.vr}GB`
+          }));
+        }},
+      ];
+
+      const grid = document.getElementById('aa-podium-grid');
+      grid.innerHTML = cards.map(c => {
+        const top = c.getter();
+        return `<div class="bg-[var(--card)] border border-[var(--border)] rounded-lg p-3.5 space-y-2.5">
+          <div class="flex items-center justify-between gap-2">
+            <h4 class="text-xs font-semibold text-[var(--foreground)]">${escapeHtml(c.label)}</h4>
+            <button type="button" class="podium-open-cat text-[11px] text-[var(--muted-foreground)] hover:text-[var(--foreground)] underline" data-cat="${c.key}">Full chart ↑</button>
+          </div>
+          <ol class="space-y-1.5 text-xs">
+            ${top.map((it, i) => {
+              const st = getLabStyle(it.l);
+              const dm = it.drawer !== undefined ? it.drawer : it.n;
+              return `<li class="flex items-center justify-between gap-2">
+                <div class="flex items-center gap-2 min-w-0">
+                  <span class="w-4 text-[11px] tabular-nums text-[var(--muted-foreground)] shrink-0">${i + 1}.</span>
+                  <span class="w-2 h-2 rounded-full shrink-0" style="background:${st.color};"></span>
+                  ${dm ? `<button type="button" class="podium-open-model truncate text-left text-[var(--foreground)] hover:underline" data-m="${escapeHtml(dm)}">${escapeHtml(it.n)}</button>` : `<span class="truncate text-[var(--foreground)]">${escapeHtml(it.n)}</span>`}
+                </div>
+                <span class="tabular-nums font-semibold text-[var(--foreground)] shrink-0">${escapeHtml(String(it.disp))}</span>
+              </li>`;
+            }).join('')}
+          </ol>
+        </div>`;
+      }).join('');
+
+      grid.querySelectorAll('.podium-open-cat').forEach(btn => {
+        btn.addEventListener('click', () => {
+          aaActiveCat = btn.dataset.cat;
+          document.querySelectorAll('#aa-cat-bar .aa-cat-pill').forEach(p => {
+            p.setAttribute('aria-pressed', p.dataset.cat === aaActiveCat ? 'true' : 'false');
+          });
+          populateAAMetricSelect(aaActiveCat);
+          if (aaActiveCat === 'local_oe') document.getElementById('aa-local-vram').value = '32';
+          renderAAChart();
+          window.scrollTo({ top: 0, behavior: 'smooth' });
+        });
+      });
+      grid.querySelectorAll('.podium-open-model').forEach(btn => {
+        btn.addEventListener('click', () => openDrawer(btn.dataset.m));
+      });
+    }
+
+    // Wire AA Chart controls
+    document.querySelectorAll('#aa-cat-bar .aa-cat-pill').forEach(btn => {
+      btn.addEventListener('click', () => {
+        aaActiveCat = btn.dataset.cat;
+        document.querySelectorAll('#aa-cat-bar .aa-cat-pill').forEach(p => p.setAttribute('aria-pressed', p === btn ? 'true' : 'false'));
+        populateAAMetricSelect(aaActiveCat);
+        renderAAChart();
+      });
+    });
+    ['aa-metric-select', 'aa-size-filter', 'aa-min-evals', 'aa-local-vram'].forEach(id => {
+      document.getElementById(id).addEventListener('change', renderAAChart);
+    });
+
+    // =========================================================================
     // LOCAL & QUANTS (OPENEVALS) STATE & RENDERER
+    // =========================================================================
     let localSortKey = 'ix';
     let localSortDir = -1;
 
@@ -1558,7 +2159,6 @@
       };
       list.sort(cmp);
 
-      // Compute column maxima for subtle highlight
       const maxes = {};
       ['ix', 'ds', 't2', 't4', 'ab', 'pl', 'ts'].forEach(k => {
         let mx = -Infinity;
@@ -1572,7 +2172,6 @@
         return;
       }
 
-      // Precompute group summaries if grouped
       const groupStats = {};
       if (grouped) {
         list.forEach(v => {
@@ -1662,7 +2261,6 @@
       URL.revokeObjectURL(url);
     }
 
-    // Wire Local & Quants controls
     ['local-search','local-filter-base','local-filter-org','local-filter-prec','local-filter-engine','local-filter-harness','local-filter-vram','local-group-base'].forEach(id => {
       document.getElementById(id).addEventListener('input', renderLocal);
       document.getElementById(id).addEventListener('change', renderLocal);
@@ -1709,6 +2307,9 @@
     // Boot
     initKPIs();
     initLocalFilters();
+    populateAAMetricSelect('aa_index');
+    renderAAChart();
+    renderPodiumGrid();
     document.getElementById('compare-count-badge').textContent = compareSet.length;
     renderCatalog();
   </script>
