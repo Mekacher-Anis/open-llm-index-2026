@@ -1573,8 +1573,8 @@
         benches: []
       },
       overall: {
-        title: 'All-Categories Combined Score (0–100 Frontier Index)',
-        desc: 'Average of each model’s normalized category scores across AA Index, Computer-Use & GUI, Agentic Coding & SWE, Terminal & CLI, Reasoning & Math, Knowledge Work & Agents, and Multimodal & Cyber (100 = 2026 open-weight frontier).',
+        title: 'All-Categories Combined Score (0–100 Calibrated Index)',
+        desc: 'Calibrated across AA Intelligence Index (v5.1.1 scale, 2× weight) and all 6 task categories using min–max benchmark normalization, legacy-eval caps, and Bayesian coverage adjustment so 1-benchmark models cannot inflate their rank.',
         metrics: [
           { id: '__overall__', label: 'Overall Combined Score (0–100)' },
         ],
@@ -1625,19 +1625,46 @@
       }
     };
 
-    // Precompute max per benchmark across all 117 models for 0-100 frontier normalization
-    const BENCH_MAX = {};
+    // Precompute min/max/count per benchmark for fair min-max normalization (eliminates easy-benchmark floor skew)
+    const BENCH_STATS = {};
     MODELS.forEach(m => {
       Object.entries(m.b || {}).forEach(([bk, bv]) => {
         const v = parseFirstNum(bv);
-        if (v !== null && v > 0) BENCH_MAX[bk] = Math.max(BENCH_MAX[bk] || 0, v);
+        if (v !== null) {
+          if (!BENCH_STATS[bk]) BENCH_STATS[bk] = { min: v, max: v, count: 0 };
+          if (v < BENCH_STATS[bk].min) BENCH_STATS[bk].min = v;
+          if (v > BENCH_STATS[bk].max) BENCH_STATS[bk].max = v;
+          BENCH_STATS[bk].count++;
+        }
       });
     });
-    const AA_MAX = {
-      v51: Math.max(...MODELS.map(m => parseFirstNum(m.v51) || 0)),
-      v50: Math.max(...MODELS.map(m => parseFirstNum(m.v50) || 0)),
-      v43: Math.max(...MODELS.map(m => parseFirstNum(m.v43) || 0)),
-    };
+
+    // Older/saturated benchmarks cap at 82 so harder late-2026 frontier evals (OSWorld V2.1, TB 4.1, FrontierSWE v2, HLE-Diamond) lead fairly
+    const LEGACY_BENCH = new Set([
+      'SWE-bench Verified', 'LiveCodeBench v6', 'Terminal-Bench 2.0', 'Terminal-Bench 2.1',
+      'OSWorld-Verified', 'WebArena-Verified', 'AndroidWorld', 'MMLU-Pro', 'AIME 2026', 'GPQA Diamond'
+    ]);
+
+    function normalizeBenchVal(bk, v) {
+      const st = BENCH_STATS[bk];
+      if (!st || st.count < 2) return null; // Skip single-model benchmarks so they never award a free 100
+      if (st.max <= st.min) return 50;
+      const ceiling = LEGACY_BENCH.has(bk) ? 82 : 100;
+      return 10 + (ceiling - 10) * ((v - st.min) / (st.max - st.min));
+    }
+
+    function getCalibratedAA(m) {
+      // Calibrate v5.0.x (~0.93x) and v4.3.2 (~0.60x) onto the v5.1.1 frontier scale (max 43 -> 100)
+      const v51 = parseFirstNum(m.v51);
+      const v50 = parseFirstNum(m.v50);
+      const v43 = parseFirstNum(m.v43);
+      let est = null, src = '';
+      if (v51 !== null) { est = v51; src = `AA v5.1.1 (${m.v51})`; }
+      else if (v50 !== null) { est = v50 * 0.93; src = `AA v5.0.x (${m.v50}, cal.)`; }
+      else if (v43 !== null) { est = v43 * 0.60; src = `AA v4.3.2 (${m.v43}, cal.)`; }
+      if (est === null) return null;
+      return { score: Math.min(100, Math.max(5, (est / 43) * 100)), src };
+    }
 
     function computeCategoryScore(m, catKey) {
       const bks = AA_CATEGORIES[catKey]?.benches || [];
@@ -1645,35 +1672,35 @@
       bks.forEach(bk => {
         const raw = m.b && m.b[bk];
         const v = parseFirstNum(raw);
-        if (v !== null && BENCH_MAX[bk] > 0) {
-          const norm = Math.min(100, (v / BENCH_MAX[bk]) * 100);
-          parts.push({ bk, raw: String(raw), num: v, norm });
+        if (v !== null) {
+          const norm = normalizeBenchVal(bk, v);
+          if (norm !== null) parts.push({ bk, raw: String(raw), num: v, norm });
         }
       });
       if (!parts.length) return null;
-      const score = parts.reduce((acc, p) => acc + p.norm, 0) / parts.length;
+      // Light Bayesian shrinkage toward 45 so 1-eval outliers don't beat multi-eval frontier models
+      const priorW = catKey === 'computer_use' ? 0.25 : 0.75;
+      const sum = parts.reduce((acc, p) => acc + p.norm, 0);
+      const score = (sum + priorW * 45) / (parts.length + priorW);
       return { score, count: parts.length, parts };
     }
 
     function computeOverallScore(m) {
       const catKeys = ['computer_use', 'coding', 'terminal', 'reasoning', 'agents', 'multimodal'];
       const parts = [];
-      // Include latest AA Index normalized to 100 if available
-      const v51 = parseFirstNum(m.v51);
-      const v50 = parseFirstNum(m.v50);
-      const v43 = parseFirstNum(m.v43);
-      if (v51 !== null && AA_MAX.v51 > 0) parts.push({ bk: 'AA Index v5.1.1', raw: String(m.v51), norm: (v51 / AA_MAX.v51) * 100 });
-      else if (v50 !== null && AA_MAX.v50 > 0) parts.push({ bk: 'AA Index v5.0.x', raw: String(m.v50), norm: (v50 / AA_MAX.v50) * 100 });
-      else if (v43 !== null && AA_MAX.v43 > 0) parts.push({ bk: 'AA Index v4.3.2', raw: String(m.v43), norm: (v43 / AA_MAX.v43) * 100 });
+      const aa = getCalibratedAA(m);
+      if (aa) parts.push({ bk: aa.src, raw: `${aa.score.toFixed(1)}/100`, norm: aa.score, w: 2.0 });
 
       catKeys.forEach(ck => {
         const res = computeCategoryScore(m, ck);
         if (res) {
-          parts.push({ bk: AA_CATEGORIES[ck].title.replace(' Leaderboard', ''), raw: `${res.score.toFixed(1)} (${res.count} eval${res.count > 1 ? 's' : ''})`, norm: res.score });
+          parts.push({ bk: AA_CATEGORIES[ck].title.replace(' Leaderboard', ''), raw: `${res.score.toFixed(1)} (${res.count} eval${res.count > 1 ? 's' : ''})`, norm: res.score, w: 1.0 });
         }
       });
       if (!parts.length) return null;
-      const score = parts.reduce((acc, p) => acc + p.norm, 0) / parts.length;
+      const wSum = parts.reduce((acc, p) => acc + p.norm * p.w, 0);
+      const wTot = parts.reduce((acc, p) => acc + p.w, 0);
+      const score = (wSum + 1.5 * 40) / (wTot + 1.5);
       return { score, count: parts.length, parts };
     }
 
@@ -1706,6 +1733,9 @@
         aaActiveMetric = '__combined__';
       }
       sel.value = aaActiveMetric;
+
+      // Default to 2+ signals on All-Categories Combined so 1-eval models don't distort overall rankings
+      document.getElementById('aa-min-evals').value = (catKey === 'overall') ? '2' : '1';
 
       // Toggle contextual filter controls
       const isLocal = catKey === 'local_oe';
